@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Subway 3D Navigator - Human-centered design with zero-click GPS and weather-based sheltered route match.">
+  <title>Seoul Subway 3D Navigator - Congestion &amp; Weather-Aware Guide</title>
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="./style.css">
+  <!-- Lucide Icons for clean visuals -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+
+
+  <!-- Simulated Auto-GPS Toast Banner (Slides down on startup) -->
+  <div class="gps-toast-banner" id="gpsToastBanner">
+    <div class="gps-toast-content">
+      <i data-lucide="locate-fixed" class="gps-pulse-icon"></i>
+      <span id="lblGpsToastText">Initializing Location &amp; Weather Service...</span>
+    </div>
+  </div>
+
+  <!-- Top Multi-Tab Navigation Menu -->
+  <nav class="nav-bar" id="navigationBar">
+    <div class="nav-brand" id="navBrand">
+      <i data-lucide="subway" class="brand-icon"></i>
+      <span class="brand-text">SEOUL SUBWAY 3D</span>
+    </div>
+
+    <!-- Active Status HUD Indicator -->
+    <div class="gps-status-pill" id="gpsStatusPill">
+      <span class="pulse-dot"></span>
+      <span id="lblGpsStatusHeader">Detecting location...</span>
+    </div>
+
+    <!-- Right Controls: Quick Switcher, Lang & Share -->
+    <div class="nav-controls-right">
+      <!-- 1-Click Dropdown Switcher (Automated, but lets user force override) -->
+      <div class="quick-settings-group">
+        <select id="selStation" class="quick-select">
+          <option value="seoul">Seoul Station</option>
+          <option value="cityhall">City Hall</option>
+          <option value="gyeongbokgung">Gyeongbokgung</option>
+          <option value="myeongdong">Myeong-dong</option>
+          <option value="ddp" selected>DDP Station</option>
+          <option value="jamsil">Jamsil</option>
+          <option value="gangnam">Gangnam</option>
+        </select>
+        <select id="selWeather" class="quick-select">
+          <option value="sunny">☀️ Sunny</option>
+          <option value="rainy" selected>☔ Rainy</option>
+          <option value="snowy">❄️ Snowy</option>
+        </select>
+      </div>
+
+      <div class="nav-lang-quick">
+        <i data-lucide="languages" class="lang-icon"></i>
+        <select id="selLanguage" class="nav-select">
+          <option value="ko">한국어 (Korean)</option>
+          <option value="en" selected>English (English)</option>
+          <option value="zh">中文 (Chinese)</option>
+          <option value="ja">日本語 (Japanese)</option>
+          <option value="es">Español (Spanish)</option>
+          <option value="ar">العربية (Arabic)</option>
+          <option value="fr">Français (French)</option>
+          <option value="de">Deutsch (German)</option>
+        </select>
+      </div>
+
+      <div class="nav-links" id="navLinks">
+        <button class="nav-tab active" id="tabBtnHome" data-target="tab-home">
+          <i data-lucide="home" class="tab-icon"></i>
+          <span class="tab-label" id="navHome">Home &amp; Station</span>
+        </button>
+        <button class="nav-tab" id="tabBtnNavigator" data-target="tab-navigator">
+          <i data-lucide="map" class="tab-icon"></i>
+          <span class="tab-label" id="navNavigator">3D Navigator</span>
+        </button>
+        <button class="nav-tab" id="tabBtnStats" data-target="tab-stats">
+          <i data-lucide="bar-chart-3" class="tab-icon"></i>
+          <span class="tab-label" id="navStats">Live Stats &amp; Tips</span>
+        </button>
+      </div>
+
+      <button class="nav-tab share-btn" id="btnShareApp">
+        <i data-lucide="share-2"></i>
+        <span id="navShare">Share</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="app-main-content" id="appMainContent">
+
+    <!-- TAB 0: HOME PORTAL & STATION SEARCH -->
+    <section class="tab-page active" id="tab-home">
+      <div class="home-portal-container">
+        <div class="glass-card hero-card">
+          <h1 class="hero-title" id="lblHeroTitle">Avoid Crowds. Bypass Rain.</h1>
+          <p class="hero-subtitle" id="lblHeroSubtitle">Real-time crowd estimation and 100% sheltered path matching for Seoul's busiest subway stations.</p>
+          
+          <!-- GPS Quick Shortcut -->
+          <button class="cta-button gps-shortcut-btn" id="btnHomeGpsShortcut">
+            <i data-lucide="locate-fixed"></i>
+            <span id="lblGpsShortcut">Auto-Detect GPS Location &amp; Weather</span>
+          </button>
+          
+          <div class="search-divider">
+            <span id="lblSearchDivider">OR SEARCH MANUALLY</span>
+          </div>
+
+          <!-- Station Search Bar Section -->
+          <div class="station-search-box">
+            <i data-lucide="search" class="search-bar-icon"></i>
+            <input type="text" id="stationSearchInput" placeholder="Search station (e.g. DDP, Seoul Station)..." autocomplete="off">
+            
+            <!-- Search Result Dropdown List (Circular Line Badges dynamically rendered) -->
+            <div class="search-result-dropdown" id="stationSearchResultList">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Landmark Grid Buttons Selection (Revealed upon selecting station) -->
+          <div class="landmark-select-section" id="landmarkSection" style="display: none;">
+            <h3 class="landmark-section-title" id="lblSelectLandmarkTitle">Select Destination Landmark</h3>
+            <div class="landmark-buttons-grid" id="landmarkButtonsContainer">
+              <!-- Dynamically populated landmark buttons -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: 3D INTERACTIVE NAVIGATOR (Guide Viewport) -->
+    <section class="tab-page" id="tab-navigator">
+      <div class="navigator-layout-hud">
+        
+        <!-- Interactive 3D Canvas Viewport (Locked Camera Direction) -->
+        <div class="nav-display-panel-full">
+          <div class="canvas-container-full" id="canvasContainer"></div>
+
+          <!-- Overlays inside the 3D canvas -->
+          <div class="overlay-info-hud">
+            <!-- Legend -->
+            <div class="glass-card legend-card-hud">
+              <h4 class="card-title-small" id="legendTitle">Legend</h4>
+              <div class="legend-item">
+                <i data-lucide="circle" class="legend-icon-dot color-safe-dot"></i>
+                <span id="legendSafe">Clear</span>
+              </div>
+              <div class="legend-item">
+                <i data-lucide="circle" class="legend-icon-dot color-warning-dot"></i>
+                <span id="legendWarning">Moderate</span>
+              </div>
+              <div class="legend-item">
+                <i data-lucide="circle" class="legend-icon-dot color-danger-dot"></i>
+                <span id="legendDanger">Crowded</span>
+              </div>
+            </div>
+
+            <!-- Direction Tip -->
+            <div class="glass-card tips-card-hud">
+              <i data-lucide="compass" class="compass-icon-spin"></i>
+              <span id="tipsText">Fixed viewpoint. Follow the visual route arrows safely.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating HUD Recommendation Output Card (Overlaying Left Side) -->
+        <div class="hud-output-panel">
+          <div class="glass-card output-card-hud rainy-active" id="outputCard">
+            <h3 class="card-title" id="recommendationTitle">
+              <i data-lucide="navigation"></i> Real-time Recommendation
+            </h3>
+
+            <span class="form-label-small" id="bestCarTitle">Recommended Boarding Car</span>
+            <div class="best-car-indicator">
+              <div class="car-icon-wrapper" id="carIconWrapper">
+                <i data-lucide="train-front"></i>
+              </div>
+              <div class="car-details">
+                <span class="car-num-text" id="carNumberText">Line 2 - Car 4 (Door 2)</span>
+                <span class="car-line-badge" id="carLineBadge">LINE 2</span>
+              </div>
+            </div>
+
+            <!-- Boarding Car Diagram (Visual representation of carriages) -->
+            <div class="boarding-car-diagram" id="boardingCarDiagram">
+              <!-- Dynamically populated with 10 train cars -->
+            </div>
+
+            <div class="time-saved-badge" id="timeSavedBadge">
+              <i data-lucide="zap"></i>
+              <span id="timeSavedSpan">Saves about 6 min of waiting</span>
+            </div>
+
+            <!-- Steps list -->
+            <div class="directions-guide">
+              <span class="form-label-small" id="routeGuideTitle">Underground Landmark Route Guide</span>
+              <div class="weather-hint" id="weatherHint">
+                <span class="weather-hint-icon" id="weatherHintIcon"></span>
+                <span id="weatherHintText">Indoor bypass match.</span>
+              </div>
+
+              <!-- 100% Shelter Assurance Badge (Dynamic visual guarantee) -->
+              <div class="shelter-guaranteed-badge" id="shelterGuaranteedBadge">
+                <i data-lucide="shield-check" class="shelter-badge-icon"></i>
+                <span id="lblShelterGuaranteed">100% Shelter Path Active: No Umbrella Required!</span>
+              </div>
+
+              <ul class="direction-steps" id="directionStepsList">
+                <!-- Dynamically populated -->
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE STATS & TRAVEL TIPS (Secondary Tab) -->
+    <section class="tab-page" id="tab-stats">
+      <div class="stats-grid">
+        <!-- Live Station Congestion Graph with HUD clock -->
+        <div class="glass-card">
+          <div class="chart-header-row">
+            <div style="flex: 1;">
+              <h3 class="card-title" style="border:none; margin-bottom: 4px; padding-bottom: 0;">
+                <i data-lucide="trending-up"></i> <span id="statsMainTitle">Live Congestion Trend</span>
+              </h3>
+              <p class="stats-desc" id="lblStatsDesc">Estimated hourly passenger flow and staircase congestion index.</p>
+            </div>
+            
+            <!-- Real-time HUD Clock Widget -->
+            <div class="hud-clock-card" id="hudClockCard">
+              <span class="hud-date" id="hudClockDate">JULY 13, 2026</span>
+              <span class="hud-time" id="hudClockTime">14:47:15 PM</span>
+            </div>
+          </div>
+          
+          <div class="chart-container">
+            <div class="chart-y-axis">
+              <span>Peak</span>
+              <span>Mod</span>
+              <span>Low</span>
+            </div>
+            <div class="chart-bars">
+              <div class="chart-bar-item">
+                <div class="bar-fill color-safe" style="height: 30%;"></div>
+                <span class="bar-label">08:00</span>
+              </div>
+              <div class="chart-bar-item">
+                <div class="bar-fill color-danger" style="height: 85%;"></div>
+                <span class="bar-label">09:00</span>
+              </div>
+              <div class="chart-bar-item">
+                <div class="bar-fill color-warning" style="height: 60%;"></div>
+                <span class="bar-label">12:00</span>
+              </div>
+              <div class="chart-bar-item">
+                <div class="bar-fill color-safe" style="height: 45%;"></div>
+                <span class="bar-label">15:00</span>
+              </div>
+              <div class="chart-bar-item">
+                <div class="bar-fill color-danger" style="height: 95%;"></div>
+                <span class="bar-label">18:00</span>
+              </div>
+              <div class="chart-bar-item">
+                <div class="bar-fill color-warning" style="height: 55%;"></div>
+                <span class="bar-label">21:00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Travel & Safety Guide Card - Accordion Style -->
+        <div class="glass-card">
+          <h3 class="card-title">
+            <i data-lucide="info"></i> <span id="tipsMainTitle">Tourist Transit Guide &amp; Tips</span>
+          </h3>
+          <div class="tips-list" id="tipsAccordion">
+            
+            <!-- Accordion Tip 1 -->
+            <div class="tip-item" id="tipItem1">
+              <div class="tip-header">
+                <div class="tip-num">01</div>
+                <div class="tip-header-title">
+                  <h4 id="tipTitle1">Using T-money Card</h4>
+                </div>
+                <i data-lucide="chevron-down" class="tip-arrow"></i>
+              </div>
+              <div class="tip-detail-panel" id="tipPanel1">
+                <p id="tipDesc1_p1">T-money is Korea's standard smart transit card. You can purchase it at any subway ticket machine or convenience store (CU, GS25, 7-Eleven) for roughly 3,000 KRW and top it up with cash.</p>
+                <p id="tipDesc1_p2"><strong>Pro Tip:</strong> You can use T-money cards not only for subways and buses but also in taxis and even at major convenience stores. Keep a balance of at least 5,000 KRW to avoid gate rejection.</p>
+              </div>
+            </div>
+
+            <!-- Accordion Tip 2 -->
+            <div class="tip-item" id="tipItem2">
+              <div class="tip-header">
+                <div class="tip-num">02</div>
+                <div class="tip-header-title">
+                  <h4 id="tipTitle2">Look for Colored Floor Signs</h4>
+                </div>
+                <i data-lucide="chevron-down" class="tip-arrow"></i>
+              </div>
+              <div class="tip-detail-panel" id="tipPanel2">
+                <p id="tipDesc2_p1">Seoul Transfer corridors are famous for floor guide paths. Lines have designated colors: Line 1 (Indigo), Line 2 (Green), Line 3 (Orange), Line 4 (Light Blue).</p>
+                <p id="tipDesc2_p2"><strong>Pro Tip:</strong> If you are lost in a huge transfer hub, just look at the floor. Thick colored tape strips will guide you directly to the correct boarding platform. Follow the matching color of your target transit line.</p>
+              </div>
+            </div>
+
+            <!-- Accordion Tip 3 -->
+            <div class="tip-item" id="tipItem3">
+              <div class="tip-header">
+                <div class="tip-num">03</div>
+                <div class="tip-header-title">
+                  <h4 id="tipTitle3">Rainy Day Shelters</h4>
+                </div>
+                <i data-lucide="chevron-down" class="tip-arrow"></i>
+              </div>
+              <div class="tip-detail-panel" id="tipPanel3">
+                <p id="tipDesc3_p1">Seoul utilizes underground networks to connect landmarks. Station exits often lead directly into basements of department stores, hotels, and plazas without stepping onto the surface.</p>
+                <p id="tipDesc3_p2"><strong>Pro Tip:</strong> When this app's 'Rainy' or 'Snowy' mode is active, our algorithm automatically recalculates routes to guide you through underground concourses, ensuring you walk 100% dry without needing an umbrella.</p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Share & PWA Install Modal -->
+  <div class="share-modal-overlay" id="shareModalOverlay">
+    <div class="glass-card share-modal-content">
+      <div class="modal-header">
+        <h3 id="lblShareTitle"><i data-lucide="share-2"></i> Share Your Route</h3>
+        <button class="close-modal-btn" id="btnCloseShareModal"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <p id="lblShareDesc">Share this app or copy your current commute route summary to recommended it to friends.</p>
+        
+        <div class="qr-code-container">
+          <div class="qr-mock-image">
+            <i data-lucide="qr-code" class="qr-icon-large"></i>
+            <div class="qr-scanner-glow"></div>
+          </div>
+          <span class="qr-label">Scan to open on Mobile (PWA)</span>
+        </div>
+        
+        <div class="journey-summary-box">
+          <span class="summary-label" id="lblJourneySummaryLabel">Journey Summary:</span>
+          <textarea class="summary-textarea" id="txtJourneySummary" readonly></textarea>
+        </div>
+        
+        <button class="cta-button copy-share-btn" id="btnCopyShare">
+          <i data-lucide="copy"></i>
+          <span id="lblCopyButton">Copy Route Information</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Three.js and OrbitControls globally for file:// support -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  
+  <!-- Main Application Script -->
+  <script src="./src/app.js"></script>
+</body>
+</html>
